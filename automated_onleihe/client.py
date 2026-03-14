@@ -188,9 +188,11 @@ class OnleiheClient:
     @retry_on_error()
     def search(self, query: str, page: int = 1) -> requests.Response:
         """Search the library catalog."""
-        search_url = self._url("frontend/search,0-0-0-100-0-0-0-0-0-0-0.html")
+        search_url = self._url("frontend/search,0-0-0-0-0-0-0-0-0-0-0.html")
         params = {
-            "searchQuery": query,
+            "cmdId": "703",
+            "sK": "1000",
+            "pText": query,
             "mediaType": "eBook",
             "page": str(page),
         }

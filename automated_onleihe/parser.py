@@ -59,8 +59,10 @@ def parse_search_results(html: str) -> SearchResult:
         if page_numbers:
             result.total_pages = max(page_numbers)
 
-    # Extract book cards
-    cards = soup.select(".card-media, .media-card, .list-item, .search-result-item")
+    # Extract book cards - Onleihe uses test-id="mediaCard"
+    cards = soup.find_all(attrs={"test-id": "mediaCard"})
+    if not cards:
+        cards = soup.select(".card-media, .media-card, .list-item, .search-result-item")
     if not cards:
         # Fallback: look for any container with media links
         cards = soup.find_all(
@@ -68,9 +70,11 @@ def parse_search_results(html: str) -> SearchResult:
             and tag.find("a", href=re.compile(r"mediaInfo"))
         )
 
+    seen_ids: set[str] = set()
     for card in cards:
         book = _parse_book_card(card)
-        if book:
+        if book and book.id not in seen_ids:
+            seen_ids.add(book.id)
             result.books.append(book)
 
     logger.debug("Parsed %d books from search results", len(result.books))
@@ -89,41 +93,38 @@ def _parse_book_card(card: Tag) -> Book | None:
     if not media_id:
         return None
 
-    # Extract title
-    title_el = _find_with_fallback(
-        card,
-        ".card-title",
-        ".media-title",
-        "h3",
-        "h4",
-        "[data-test-id='card-title']",
+    # Extract title - Onleihe uses test-id="cardTitle"
+    title_el = card.find(attrs={"test-id": "cardTitle"}) or _find_with_fallback(
+        card, ".card-title", ".media-title", "h3", "h4"
     )
     title = _extract_text(title_el) or _extract_text(link_el)
 
-    # Extract author
-    author_el = _find_with_fallback(
-        card, ".card-author", ".media-author", ".author", "[data-test-id='card-author']"
+    # Extract author - Onleihe uses test-id="cardAuthor"
+    author_el = card.find(attrs={"test-id": "cardAuthor"}) or _find_with_fallback(
+        card, ".card-author", ".media-author", ".author"
     )
     author = _extract_text(author_el)
     # Normalize whitespace in author names
     author = re.sub(r"\s+", " ", author)
 
-    # Check availability
-    avail_el = _find_with_fallback(
-        card,
-        ".availability",
-        ".media-availability",
-        "[data-test-id='availability']",
-    )
-    avail_text = _extract_text(avail_el).lower()
-    available = "verfügbar" in avail_text and "nicht" not in avail_text
+    # Check availability - Onleihe uses test-id="mediaLendButton" or a <p> after cardAvailability
+    lend_btn = card.find(attrs={"test-id": "mediaLendButton"})
+    lend_btn_text = _extract_text(lend_btn).lower() if lend_btn else ""
+    available = "jetzt ausleihen" in lend_btn_text
 
     # Extract availability date if not available
     availability_date = ""
-    if not available and avail_el:
-        date_match = re.search(r"\d{2}\.\d{2}\.\d{4}", _extract_text(avail_el))
-        if date_match:
-            availability_date = date_match.group()
+    if not available:
+        avail_el = card.find(attrs={"test-id": "cardAvailability"}) or _find_with_fallback(
+            card, ".availability", ".media-availability"
+        )
+        if avail_el:
+            # Onleihe puts the date text in the next sibling <p>
+            avail_p = avail_el.find_next_sibling("p")
+            avail_text = _extract_text(avail_p) if avail_p else _extract_text(avail_el)
+            date_match = re.search(r"\d{2}\.\d{2}\.\d{4}", avail_text)
+            if date_match:
+                availability_date = date_match.group()
 
     return Book(
         id=media_id,
