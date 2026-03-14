@@ -207,10 +207,12 @@ class OnleiheClient:
     @retry_on_error()
     def borrow_book(self, media_id: str) -> requests.Response:
         """Borrow a book with minimum lending period (2 days)."""
-        borrow_url = self._url("frontend/myBib,0-0-0-0-0-0-0-0-0-0-0.html")
+        borrow_url = self._url(
+            f"frontend/mediaLend,0-0-{media_id}-303-0-0-0-0-0-0-0.html"
+        )
         data = {
-            "mediaId": media_id,
-            "lendingPeriod": str(MIN_LENDING_DAYS),
+            "pVersionId": media_id,
+            "pLendPeriod": str(MIN_LENDING_DAYS),
         }
         logger.info(
             "Borrowing media %s for %d days (minimum period)", media_id, MIN_LENDING_DAYS
