@@ -1,0 +1,16 @@
+{
+    "library_url": "https://www.onleihe.de/247online-bibliothek/",
+    "library_id": 23,
+    "username": "",
+    "password": "",
+    "download_dir": "~/Downloads/onleihe",
+    "watchlist": {
+        "enabled": false,
+        "keywords": [],
+        "poll_interval_seconds": 300
+    },
+    "gourou": {
+        "bin_dir": "",
+        "adept_dir": "~/.config/adept"
+    }
+}
